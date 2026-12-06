@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+.idea/
+*.iml
+.kotlin/
+APK-Releases/
+.opencode/
+opencode.json
+.migread-state.json
+.migrate-relational.json
+Files/

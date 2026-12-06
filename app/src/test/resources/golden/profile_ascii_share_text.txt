@@ -1,0 +1,11 @@
+📅 Jadwal Timing Profile: "Winter Timings" (3 periods)
+
+• Period 1: 8:30 AM – 9:15 AM
+• Period 2: 9:20 AM – 10:05 AM
+• Period 3: 10:20 AM – 11:05 AM
+
+Open in Jadwal:
+https://dariokisumo.github.io/p#SlABDldpbnRlciBUaW1pbmdzAwEB_gIrAgIwAl0DAmwCmQ
+
+Or import code in Jadwal (Misc > Period Timings):
+JADWAL_PROFILE:SlABDldpbnRlciBUaW1pbmdzAwEB_gIrAgIwAl0DAmwCmQ

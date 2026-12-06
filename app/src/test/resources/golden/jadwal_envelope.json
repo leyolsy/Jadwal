@@ -1,0 +1,25 @@
+{
+  "app": "jadwal",
+  "format_version": 1,
+  "id": "test_id",
+  "name": "Spring Schedule",
+  "createdAt": "2026-09-20T00:00:00.000",
+  "updatedAt": "2026-09-20T00:00:00.000",
+  "teacher": "Prof. Alan",
+  "timetable": {
+    "saturday": [
+      {
+        "period": 7,
+        "subject": "HAD",
+        "classroom": "CL 6",
+        "start": "2:00 PM",
+        "end": "2:40 PM"
+      }
+    ],
+    "sunday": [],
+    "monday": [],
+    "tuesday": [],
+    "wednesday": [],
+    "thursday": []
+  }
+}

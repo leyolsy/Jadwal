@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="flutter.timetable_json">{&quot;teacher&quot;:&quot;Aminah&quot;,&quot;timetable&quot;:{&quot;saturday&quot;:[{&quot;period&quot;:1,&quot;subject&quot;:&quot;Mathematics&quot;,&quot;classroom&quot;:&quot;Room 1&quot;,&quot;start&quot;:&quot;7:20 AM&quot;,&quot;end&quot;:&quot;8:05 AM&quot;}]}}</string>
+    <string name="flutter.theme_mode">dark</string>
+    <string name="flutter.accent_name">gold</string>
+    <long name="flutter.period_count" value="11" />
+    <string name="flutter.timing_profiles">   [{&quot;id&quot;:&quot;p1&quot;,&quot;name&quot;:&quot;Default&quot;,&quot;slots&quot;:{&quot;1&quot;:[&quot;7:20 AM&quot;,&quot;8:05 AM&quot;]}}]   </string>
+    <string name="flutter.active_timing_profile_id">p1</string>
+    <string name="flutter.saved_timetables_library">[{&quot;id&quot;:&quot;1700000000000&quot;,&quot;name&quot;:&quot;Mine&quot;,&quot;createdAt&quot;:1700000000000,&quot;updatedAt&quot;:1700000000001,&quot;data&quot;:{&quot;teacher&quot;:&quot;Aminah&quot;,&quot;timetable&quot;:{&quot;saturday&quot;:[{&quot;period&quot;:1,&quot;subject&quot;:&quot;Mathematics&quot;,&quot;classroom&quot;:&quot;Room 1&quot;,&quot;start&quot;:&quot;7:20 AM&quot;,&quot;end&quot;:&quot;8:05 AM&quot;}]}}}]</string>
+    <string name="flutter.active_saved_timetable_id">1700000000000</string>
+    <string name="flutter.finished_overrides_saturday">[1,2,3.5,4]</string>
+    <long name="flutter.last_github_update_check_time" value="1700000123456" />
+    <string name="flutter.widget_data">{&quot;teacher&quot;:&quot;Aminah&quot;}</string>
+    <boolean name="flutter.timetable_loaded" value="true" />
+    <string name="flutter.dismissed_clipboard_hashes">VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu[&quot;-123456789&quot;]</string>
+    <string name="flutter.some_unknown_key">keep-me</string>
+    <string name="plain_key">leave-me</string>
+</map>
