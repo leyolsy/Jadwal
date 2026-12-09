@@ -22,8 +22,8 @@ android {
         applicationId = "com.example.jadwal"
         minSdk = 24
         targetSdk = 36
-        versionCode = 69
-        versionName = "3.0.1"
+        versionCode = 70
+        versionName = "3.0.2"
     }
 
     // One versionCode, two APKs: the self-update picks by device ABI (plan §8.5).

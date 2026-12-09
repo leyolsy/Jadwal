@@ -71,11 +71,19 @@
                 <data android:scheme="jadwal" />
             </intent-filter>
 
-            <!-- App Links: https://dariokisumo.github.io/p#… and /profile -->
+            <!-- App Links: https://leyolsy.github.io/p#… and /profile; old domain kept for existing links -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="leyolsy.github.io"
+                    android:pathPrefix="/p" />
+                <data
+                    android:scheme="https"
+                    android:host="leyolsy.github.io"
+                    android:pathPrefix="/profile" />
                 <data
                     android:scheme="https"
                     android:host="dariokisumo.github.io"
