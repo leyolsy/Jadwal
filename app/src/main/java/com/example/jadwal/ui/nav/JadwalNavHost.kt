@@ -3,8 +3,8 @@ package com.example.jadwal.ui.nav
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -53,9 +53,9 @@ fun JadwalNavHost(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.surface,
-        contentWindowInsets = WindowInsets.safeDrawing,
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        contentWindowInsets = WindowInsets(0),
+    ) { _ ->
+        Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
                 startDestination = if (startOnHome) Routes.HOME else Routes.SETUP,
@@ -68,22 +68,24 @@ fun JadwalNavHost(
                             entry.savedStateHandle.remove<Boolean>(NavResults.EDIT_SAVED)
                         }
                     }
-                    HomeRoute(
-                        container = container,
-                        onOpenSetup = {
-                            navController.navigate(Routes.SETUP) {
-                                popUpTo(Routes.HOME) { inclusive = true }
-                            }
-                        },
-                        onOpenEdit = {
-                            navController.navigate(Routes.EDIT) { launchSingleTop = true }
-                        },
-                        onOpenMisc = {
-                            navController.navigate(Routes.MISC) { launchSingleTop = true }
-                        },
-                        onOpenTheme = { showTheme = true },
-                        editSaved = editSaved,
-                    )
+                    SafeDrawingBox {
+                        HomeRoute(
+                            container = container,
+                            onOpenSetup = {
+                                navController.navigate(Routes.SETUP) {
+                                    popUpTo(Routes.HOME) { inclusive = true }
+                                }
+                            },
+                            onOpenEdit = {
+                                navController.navigate(Routes.EDIT) { launchSingleTop = true }
+                            },
+                            onOpenMisc = {
+                                navController.navigate(Routes.MISC) { launchSingleTop = true }
+                            },
+                            onOpenTheme = { showTheme = true },
+                            editSaved = editSaved,
+                        )
+                    }
                 }
                 composable(Routes.SETUP) {
                     SetupRoute(
@@ -97,40 +99,48 @@ fun JadwalNavHost(
                     )
                 }
                 composable(Routes.EDIT) {
-                    EditTimetableRoute(
-                        container = container,
-                        onBack = { navController.popBackStack() },
-                        onSaved = {
-                            navController.previousBackStackEntry
-                                ?.savedStateHandle
-                                ?.set(NavResults.EDIT_SAVED, true)
-                            navController.popBackStack()
-                        },
-                    )
+                    SafeDrawingBox {
+                        EditTimetableRoute(
+                            container = container,
+                            onBack = { navController.popBackStack() },
+                            onSaved = {
+                                navController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set(NavResults.EDIT_SAVED, true)
+                                navController.popBackStack()
+                            },
+                        )
+                    }
                 }
                 composable(Routes.MISC) {
-                    MiscRoute(
-                        container = container,
-                        onBack = { navController.popBackStack() },
-                        onOpenLibrary = {
-                            navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
-                        },
-                        onOpenTimings = {
-                            navController.navigate(Routes.TIMINGS) { launchSingleTop = true }
-                        },
-                    )
+                    SafeDrawingBox {
+                        MiscRoute(
+                            container = container,
+                            onBack = { navController.popBackStack() },
+                            onOpenLibrary = {
+                                navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
+                            },
+                            onOpenTimings = {
+                                navController.navigate(Routes.TIMINGS) { launchSingleTop = true }
+                            },
+                        )
+                    }
                 }
                 composable(Routes.TIMINGS) {
-                    PeriodTimingsRoute(
-                        container = container,
-                        onBack = { navController.popBackStack() },
-                    )
+                    SafeDrawingBox {
+                        PeriodTimingsRoute(
+                            container = container,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
                 }
                 composable(Routes.LIBRARY) {
-                    SavedTimetablesRoute(
-                        container = container,
-                        onBack = { navController.popBackStack() },
-                    )
+                    SafeDrawingBox {
+                        SavedTimetablesRoute(
+                            container = container,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
                 }
             }
 
@@ -177,7 +187,12 @@ fun JadwalNavHost(
                     }
                 }
             }
-            AppFeedbackHost(feedback, modifier = Modifier.fillMaxSize())
+            AppFeedbackHost(
+                feedback,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            )
 
             if (showTheme) {
                 ThemeBottomSheet(
@@ -186,5 +201,16 @@ fun JadwalNavHost(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SafeDrawingBox(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        content()
     }
 }

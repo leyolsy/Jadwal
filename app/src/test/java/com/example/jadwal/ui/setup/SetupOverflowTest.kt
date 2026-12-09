@@ -34,15 +34,19 @@ class SetupOverflowTest {
     fun welcomeAt320x640Font14HasNoHorizontalOverflow() {
         render(320, 640, 1.4f, SetupUiState())
         assertNoHorizontalOverflow()
+        rule.onNodeWithText("Plan. Track. Stay on Time.").assertIsDisplayed()
         rule.onNodeWithText("Start with Schedule Photo").assertIsDisplayed()
+        rule.onNodeWithText("Try Demo Schedule").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "w320dp-h800dp")
     fun welcomeAt320x800Font12HasNoHorizontalOverflow() {
-        render(320, 800, 1.2f, SetupUiState())
+        render(320, 800, 1.2f, SetupUiState(), darkTheme = true)
         assertNoHorizontalOverflow()
+        rule.onNodeWithText("Plan. Track. Stay on Time.").assertIsDisplayed()
         rule.onNodeWithText("Start with Schedule Photo").assertIsDisplayed()
+        rule.onNodeWithText("Try Demo Schedule").assertIsDisplayed()
     }
 
     @Test
@@ -87,9 +91,15 @@ class SetupOverflowTest {
         assertNoHorizontalOverflow()
     }
 
-    private fun render(widthDp: Int, heightDp: Int, fontScale: Float, state: SetupUiState) {
+    private fun render(
+        widthDp: Int,
+        heightDp: Int,
+        fontScale: Float,
+        state: SetupUiState,
+        darkTheme: Boolean = false,
+    ) {
         rule.setContent {
-            JadwalTheme(darkTheme = false) {
+            JadwalTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(
                     LocalDensity provides Density(1f, fontScale),
                 ) {

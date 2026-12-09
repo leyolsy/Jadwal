@@ -9,57 +9,60 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Coffee
-import androidx.compose.material.icons.rounded.CopyAll
-import androidx.compose.material.icons.rounded.CropRotate
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,10 +85,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -94,9 +106,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jadwal.R
 import com.example.jadwal.boot.AppContainer
 import com.example.jadwal.domain.DayKey
 import com.example.jadwal.domain.Timetable
@@ -119,7 +134,6 @@ import kotlinx.coroutines.withContext
 data class SetupActions(
     val onStartPhoto: () -> Unit = {},
     val onTrySample: () -> Unit = {},
-    val onManual: () -> Unit = {},
     val onGuide: () -> Unit = {},
     val onToggleStepOne: () -> Unit = {},
     val onContinue: () -> Unit = {},
@@ -277,7 +291,6 @@ fun SetupRoute(
             viewModel.leaveWelcome()
             viewModel.loadSample()
         },
-        onManual = viewModel::leaveWelcome,
         onGuide = viewModel::showWelcome,
         onToggleStepOne = { viewModel.setStepOneExpanded(true) },
         onContinue = viewModel::completeStepOne,
@@ -351,7 +364,12 @@ fun SetupRoute(
         )
     }
 
-    AppFeedbackHost(state = feedback, modifier = Modifier.fillMaxSize())
+    AppFeedbackHost(
+        state = feedback,
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    )
 }
 
 @Composable
@@ -360,43 +378,66 @@ fun SetupContent(
     actions: SetupActions,
 ) {
     val colors = MaterialTheme.jadwalColors
+    val isLight = colors.surface.luminance() > 0.5f
+    val waveAlpha = if (isLight) 0.28f else 0.92f
     Surface(modifier = Modifier.fillMaxSize(), color = colors.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(
-                    horizontal = Dimens.Space.base,
-                    vertical = Dimens.Space.lg,
-                ),
-        ) {
-            if (state.step == SetupStep.Welcome) {
-                SetupWelcome(actions)
-            } else {
-                BrandHeader(onGuide = actions.onGuide, showGuide = state.step != SetupStep.Three)
-                Spacer(modifier = Modifier.height(Dimens.Space.xl))
-                StepProgress(current = state.step)
-                Spacer(modifier = Modifier.height(Dimens.Space.lg))
-                if (state.step == SetupStep.Three) {
-                    CompletedSummary()
-                    Spacer(modifier = Modifier.height(Dimens.Space.md))
-                    PermissionStep(
-                        notificationsEnabled = state.notificationsEnabled,
-                        alarmsEnabled = state.alarmsEnabled,
-                        onRequestNotifications = actions.onRequestNotifications,
-                        onRequestAlarms = actions.onRequestAlarms,
-                        onOpenHome = actions.onOpenHome,
-                    )
-                } else {
-                    if (state.step == SetupStep.Two && !state.stepOneExpanded) {
-                        CollapsedStepOne(state, actions)
-                    } else {
-                        StepOne(state, actions)
-                    }
-                    if (state.step == SetupStep.Two) {
+        if (state.step == SetupStep.Welcome) {
+            SetupWelcome(actions)
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Image(
+                    painter = painterResource(R.drawable.jadwal_setup_wave_top),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    alpha = waveAlpha,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth(0.58f),
+                )
+                Image(
+                    painter = painterResource(R.drawable.jadwal_setup_wave_bottom),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    alpha = waveAlpha,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .fillMaxWidth(0.62f),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                        .padding(
+                            horizontal = Dimens.Space.base,
+                            vertical = Dimens.Space.lg,
+                        ),
+                ) {
+                    BrandHeader(onGuide = actions.onGuide, showGuide = state.step != SetupStep.Three)
+                    Spacer(modifier = Modifier.height(Dimens.Space.lg))
+                    StepProgress(current = state.step)
+                    Spacer(modifier = Modifier.height(Dimens.Space.lg))
+                    if (state.step == SetupStep.Three) {
+                        CompletedSummary()
                         Spacer(modifier = Modifier.height(Dimens.Space.md))
-                        StepTwo(state, actions)
+                        PermissionStep(
+                            notificationsEnabled = state.notificationsEnabled,
+                            alarmsEnabled = state.alarmsEnabled,
+                            onRequestNotifications = actions.onRequestNotifications,
+                            onRequestAlarms = actions.onRequestAlarms,
+                            onOpenHome = actions.onOpenHome,
+                        )
+                    } else {
+                        if (state.step == SetupStep.Two && !state.stepOneExpanded) {
+                            CollapsedStepOne(state, actions)
+                        } else {
+                            StepOne(state, actions)
+                        }
+                        if (state.step == SetupStep.Two) {
+                            Spacer(modifier = Modifier.height(Dimens.Space.md))
+                            StepTwo(state, actions)
+                        }
                     }
                 }
             }
@@ -408,19 +449,14 @@ fun SetupContent(
 private fun BrandHeader(onGuide: () -> Unit, showGuide: Boolean) {
     val colors = MaterialTheme.jadwalColors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
+        Image(
+            painter = painterResource(R.drawable.jadwal_setup_brand_icon),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .size(Dimens.Size.brandHeader)
-                .background(colors.actionSubtle, RoundedCornerShape(Dimens.Radius.card)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Schedule,
-                contentDescription = null,
-                tint = colors.action,
-                modifier = Modifier.size(Dimens.Size.brandGlyph),
-            )
-        }
+                .size(Dimens.Size.brandWelcome)
+                .clip(RoundedCornerShape(Dimens.Radius.card)),
+        )
         Spacer(modifier = Modifier.width(Dimens.Space.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -461,280 +497,187 @@ private fun BrandHeader(onGuide: () -> Unit, showGuide: Boolean) {
 @Composable
 fun SetupWelcome(actions: SetupActions) {
     val colors = MaterialTheme.jadwalColors
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
+    val isLight = colors.surface.luminance() > 0.5f
+    val waveAlpha = if (isLight) 0.22f else 1f
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.jadwal_welcome_wave_top),
+            contentDescription = null,
+            contentScale = ContentScale.FillWidth,
+            alpha = waveAlpha,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .fillMaxWidth(0.56f),
+        )
+        Image(
+            painter = painterResource(R.drawable.jadwal_welcome_wave_bottom),
+            contentDescription = null,
+            contentScale = ContentScale.FillWidth,
+            alpha = waveAlpha,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+        )
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            val minScreenHeight = maxHeight
+            Column(
                 modifier = Modifier
-                    .size(Dimens.Size.brandWelcome)
-                    .background(colors.actionSubtle, RoundedCornerShape(Dimens.Radius.weekStrip))
-                    .border(
-                        BorderStroke(Dimens.Stroke.thin, colors.action.copy(alpha = 0.25f)),
-                        RoundedCornerShape(Dimens.Radius.weekStrip),
-                    ),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .heightIn(min = minScreenHeight)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Dimens.Space.lg, vertical = Dimens.Space.xl),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    tint = colors.action,
-                    modifier = Modifier.size(Dimens.Size.brandGlyphLarge),
-                )
-            }
-            Spacer(modifier = Modifier.width(Dimens.Space.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Jadwal",
-                    style = JadwalType.display24.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "Offline timetable tracker",
-                    style = JadwalType.body,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(Dimens.Space.lg))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.surfaceContainer, RoundedCornerShape(Dimens.Radius.sheet))
-                .border(
-                    BorderStroke(Dimens.Stroke.thin, colors.borderSubtle),
-                    RoundedCornerShape(Dimens.Radius.sheet),
-                )
-                .padding(Dimens.Space.base),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(Dimens.Size.iconWell32)
-                        .background(colors.actionSubtle, RoundedCornerShape(Dimens.Radius.badge)),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                    Image(
+                        painter = painterResource(R.drawable.jadwal_brand_icon),
                         contentDescription = null,
-                        tint = colors.action,
-                        modifier = Modifier.size(Dimens.Icon.lg),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(Dimens.Size.brandWelcome + 4.dp),
                     )
+                    Spacer(modifier = Modifier.width(Dimens.Space.md))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Jadwal",
+                            style = JadwalType.display24.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                lineHeight = 32.sp,
+                            ),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Your offline timetable tracker",
+                            style = JadwalType.body,
+                            color = colors.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(Dimens.Space.smPlus))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "How Jadwal Works",
-                        style = JadwalType.cardTitle.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "Three simple steps to offline bell alerts",
-                        style = JadwalType.body12,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(Dimens.Space.base))
-            GuideStep(
-                number = "1",
-                icon = Icons.Rounded.CameraAlt,
-                title = "Snap your paper schedule",
-                description = "Pick or photograph your printed class timetable.",
-            )
-            GuideDivider()
-            GuideStep(
-                number = "2",
-                icon = Icons.Rounded.AutoAwesome,
-                title = "Your AI helper reads it",
-                description = "Gemini or ChatGPT turns the picture into classes in seconds.",
-            )
-            GuideDivider()
-            GuideStep(
-                number = "3",
-                icon = Icons.Rounded.NotificationsActive,
-                title = "Get offline bell alerts",
-                description = "Never miss a class with exact on-time bell reminders.",
-            )
-        }
-        Spacer(modifier = Modifier.height(Dimens.Space.md))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    colors.surfaceContainer.copy(alpha = 0.6f),
-                    RoundedCornerShape(Dimens.Radius.input),
+
+                Spacer(modifier = Modifier.weight(0.55f, fill = true))
+                Spacer(modifier = Modifier.height(Dimens.Space.lg))
+
+                Image(
+                    painter = painterResource(R.drawable.jadwal_welcome_calendar),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth(0.76f)
+                        .widthIn(max = 300.dp),
                 )
-                .border(
-                    BorderStroke(
-                        Dimens.Stroke.hairline,
-                        colors.borderSubtle.copy(alpha = 0.5f),
+
+                Spacer(modifier = Modifier.height(Dimens.Space.lg))
+
+                Text(
+                    text = "Plan. Track. Stay on Time.",
+                    style = JadwalType.titleLg.copy(fontSize = 21.sp, lineHeight = 28.sp),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Spacer(modifier = Modifier.height(Dimens.Space.xl))
+
+                Button(
+                    onClick = actions.onStartPhoto,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = Dimens.Space.lg, vertical = Dimens.Space.md),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.action,
+                        contentColor = colors.onAction,
                     ),
-                    RoundedCornerShape(Dimens.Radius.input),
-                )
-                .padding(horizontal = Dimens.Space.smPlus, vertical = Dimens.Space.sm),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.Space.sm),
-        ) {
-            TrustPill(Icons.Rounded.CloudOff, "100% Offline", Modifier.weight(1f))
-            TrustPill(Icons.Rounded.Bolt, "Instant alerts", Modifier.weight(1f))
-            TrustPill(Icons.Rounded.Shield, "No sign-up", Modifier.weight(1f))
-        }
-        Spacer(modifier = Modifier.height(Dimens.Space.lg))
-        Button(
-            onClick = actions.onStartPhoto,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = Dimens.Size.buttonPrimary),
-            shape = RoundedCornerShape(Dimens.Radius.card),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.action,
-                contentColor = colors.onAction,
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.AddAPhoto,
-                contentDescription = null,
-                modifier = Modifier.size(Dimens.Icon.lgPlus),
-            )
-            Spacer(modifier = Modifier.width(Dimens.Space.sm))
-            Text(
-                text = "Start with Schedule Photo",
-                style = JadwalType.action145.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(modifier = Modifier.height(Dimens.Space.sm))
-        OutlinedButton(
-            onClick = actions.onTrySample,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = Dimens.Size.button),
-            shape = RoundedCornerShape(Dimens.Radius.card),
-            border = BorderStroke(Dimens.Stroke.thin, colors.borderSubtle),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = colors.surfaceContainer,
-                contentColor = colors.textPrimary,
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.PlayCircle,
-                contentDescription = null,
-                tint = colors.action,
-                modifier = Modifier.size(Dimens.Icon.lgPlus),
-            )
-            Spacer(modifier = Modifier.width(Dimens.Space.sm))
-            Text(
-                text = "Try Demo Schedule",
-                style = JadwalType.label14.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(modifier = Modifier.height(Dimens.Space.sm))
-        TextButton(
-            onClick = actions.onManual,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Coffee,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(Dimens.Icon.mdPlus),
-            )
-            Spacer(modifier = Modifier.width(Dimens.Space.xs))
-            Text(
-                text = "Step-by-step setup or manual import →",
-                style = JadwalType.body12.copy(fontWeight = FontWeight.Medium),
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                ) {
+                    WelcomeActionButtonContent(
+                        icon = Icons.Rounded.CameraAlt,
+                        label = "Start with Schedule Photo",
+                        contentColor = colors.onAction,
+                        dividerColor = colors.onAction.copy(alpha = 0.22f),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(Dimens.Space.mdPlus))
+
+                OutlinedButton(
+                    onClick = actions.onTrySample,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = Dimens.Space.lg, vertical = Dimens.Space.md),
+                    border = BorderStroke(
+                        Dimens.Stroke.thin,
+                        colors.action.copy(alpha = if (isLight) 0.55f else 0.45f),
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = colors.surface.copy(alpha = 0.65f),
+                        contentColor = colors.textPrimary,
+                    ),
+                ) {
+                    WelcomeActionButtonContent(
+                        icon = Icons.Rounded.PlayArrow,
+                        label = "Try Demo Schedule",
+                        contentColor = colors.textPrimary,
+                        dividerColor = colors.action.copy(alpha = 0.35f),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(1f, fill = true))
+                Spacer(modifier = Modifier.height(Dimens.Space.lg))
+            }
         }
     }
 }
 
 @Composable
-private fun GuideStep(
-    number: String,
+private fun WelcomeActionButtonContent(
     icon: ImageVector,
-    title: String,
-    description: String,
+    label: String,
+    contentColor: Color,
+    dividerColor: Color,
+    fontWeight: FontWeight,
 ) {
-    val colors = MaterialTheme.jadwalColors
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .size(Dimens.Size.iconWell32)
-                .background(colors.actionSubtle, RoundedCornerShape(Dimens.Radius.badge)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.action,
-                modifier = Modifier.size(Dimens.Icon.lg),
-            )
-        }
-        Spacer(modifier = Modifier.width(Dimens.Space.md))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = JadwalType.body135.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(Dimens.Space.xxs))
-            Text(
-                text = description,
-                style = JadwalType.body12,
-                color = colors.textSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GuideDivider() {
-    val colors = MaterialTheme.jadwalColors
-    Box(
-        modifier = Modifier
-            .padding(start = Dimens.Space.mdPlus, top = Dimens.Space.xs, bottom = Dimens.Space.xs)
-            .width(Dimens.Stroke.thick)
-            .height(Dimens.Space.mdPlus)
-            .background(colors.borderSubtle),
-    )
-}
-
-@Composable
-private fun TrustPill(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.jadwalColors
     Row(
-        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = colors.action,
-            modifier = Modifier.size(Dimens.Icon.md),
+            tint = contentColor,
+            modifier = Modifier.size(Dimens.Icon.xl),
         )
-        Spacer(modifier = Modifier.width(Dimens.Space.xs))
+        Spacer(modifier = Modifier.width(Dimens.Space.mdPlus))
+        Box(
+            modifier = Modifier
+                .width(Dimens.Stroke.thin)
+                .height(Dimens.Space.lg)
+                .background(dividerColor),
+        )
+        Spacer(modifier = Modifier.width(Dimens.Space.mdPlus))
         Text(
-            text = text,
-            style = JadwalType.caption,
-            color = colors.textSecondary,
-            maxLines = 1,
+            text = label,
+            style = JadwalType.action145.copy(fontWeight = fontWeight),
+            color = contentColor,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -748,33 +691,31 @@ private fun StepProgress(current: SetupStep) {
         SetupStep.Two -> 2
         else -> 1
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.Space.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         repeat(3) { step ->
-            ProgressCircle(step + 1, reached = index >= step + 1, active = index == step + 1)
+            ProgressCircle(step + 1, reached = index >= step + 1)
             if (step < 2) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = Dimens.Space.xsPlus)
-                        .height(Dimens.Stroke.thick)
+                        .padding(horizontal = Dimens.Space.sm)
+                        .height(Dimens.Stroke.thin)
                         .background(
                             if (index >= step + 2) colors.action else colors.borderSubtle,
                         ),
                 )
             }
         }
-        Spacer(modifier = Modifier.width(Dimens.Space.sm))
-        Text(
-            text = "Step $index of 3",
-            style = JadwalType.body12.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.textSecondary,
-            maxLines = 1,
-        )
     }
 }
 
 @Composable
-private fun ProgressCircle(number: Int, reached: Boolean, active: Boolean) {
+private fun ProgressCircle(number: Int, reached: Boolean) {
     val colors = MaterialTheme.jadwalColors
     Box(
         modifier = Modifier
@@ -784,8 +725,8 @@ private fun ProgressCircle(number: Int, reached: Boolean, active: Boolean) {
                 CircleShape,
             )
             .then(
-                if (active) {
-                    Modifier.border(Dimens.Stroke.thick, colors.surface, CircleShape)
+                if (!reached) {
+                    Modifier.border(Dimens.Stroke.hairline, colors.borderSubtle, CircleShape)
                 } else {
                     Modifier
                 },
@@ -883,206 +824,315 @@ fun SetupSteps(
 
 @Composable
 private fun StepOne(state: SetupUiState, actions: SetupActions) {
-    StepCard(
-        stepNumber = "1",
-        title = "Choose Assistant",
-        body = "Align a timetable photo to share directly, or tap an assistant to " +
-            "copy the prompt.",
-        complete = state.stepOneComplete,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Column(
+    val colors = MaterialTheme.jadwalColors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        StepCard(
+            stepNumber = "1",
+            title = "Choose Assistant",
+            body = "Align a timetable photo to share directly, or tap an assistant to " +
+                "copy the prompt.",
+            complete = state.stepOneComplete,
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.Radius.scheduleCard))
                     .background(
-                        MaterialTheme.jadwalColors.actionSubtle,
-                        RoundedCornerShape(Dimens.Radius.weekStrip),
-                    )
-                    .border(
-                        BorderStroke(
-                            Dimens.Stroke.thin,
-                            MaterialTheme.jadwalColors.action.copy(alpha = 0.25f),
-                        ),
-                        RoundedCornerShape(Dimens.Radius.weekStrip),
-                    )
-                    .padding(Dimens.Space.md),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(Dimens.Size.iconWell36)
-                            .background(
-                                MaterialTheme.jadwalColors.action,
-                                RoundedCornerShape(Dimens.Radius.input),
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                colors.action,
+                                colors.action.copy(alpha = 0.85f),
                             ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CropRotate,
-                            contentDescription = null,
-                            tint = MaterialTheme.jadwalColors.onAction,
-                            modifier = Modifier.size(Dimens.Icon.xl),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(Dimens.Space.sm))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Have a timetable photo?",
-                            style = JadwalType.action145.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.jadwalColors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "Align edges, rotate upright & share directly to AI",
-                            style = JadwalType.body12,
-                            color = MaterialTheme.jadwalColors.textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(Dimens.Space.md))
-                Button(
-                    onClick = actions.onStartPhoto,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = Dimens.Size.button),
-                    shape = RoundedCornerShape(Dimens.Radius.input),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.jadwalColors.action,
-                        contentColor = MaterialTheme.jadwalColors.onAction,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoLibrary,
-                        contentDescription = null,
-                        modifier = Modifier.size(Dimens.Icon.lg),
+                        ),
                     )
-                    Spacer(modifier = Modifier.width(Dimens.Space.sm))
+                    .clickable(role = Role.Button, onClick = actions.onStartPhoto)
+                    .semantics {
+                        contentDescription = "Have a timetable photo? Pick and Align"
+                    }
+                    .padding(horizontal = Dimens.Space.base, vertical = Dimens.Space.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FramedPhotoIcon(
+                    tint = colors.onAction,
+                    modifier = Modifier.size(Dimens.Size.iconWell36),
+                )
+                Spacer(modifier = Modifier.width(Dimens.Space.md))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Pick & Align Timetable Photo",
-                        style = JadwalType.body135.copy(fontWeight = FontWeight.SemiBold),
+                        text = "Have a timetable photo?",
+                        style = JadwalType.titleMd.copy(fontWeight = FontWeight.Bold),
+                        color = colors.onAction,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(Dimens.Space.xxs))
+                    Text(
+                        text = "Pick & Align",
+                        style = JadwalType.body12.copy(fontWeight = FontWeight.Medium),
+                        color = colors.onAction.copy(alpha = 0.82f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            Spacer(modifier = Modifier.height(Dimens.Space.sm))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                QuickActionTile(
-                    title = "Upload File",
-                    subtitle = ".jadwal or .json",
-                    icon = Icons.Rounded.UploadFile,
-                    onClick = actions.onUpload,
-                    modifier = Modifier.weight(1f),
-                )
                 Spacer(modifier = Modifier.width(Dimens.Space.sm))
-                QuickActionTile(
-                    title = "Try Sample",
-                    subtitle = "Demo schedule",
-                    icon = Icons.Rounded.PlayCircle,
-                    onClick = actions.onTrySample,
-                    modifier = Modifier.weight(1f),
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.onAction,
+                    modifier = Modifier.size(Dimens.Icon.xxxl),
                 )
-            }
-            Spacer(modifier = Modifier.height(Dimens.Space.md))
-            Text(
-                text = "OR LAUNCH ASSISTANT MANUALLY",
-                style = JadwalType.meta.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.jadwalColors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(Dimens.Space.sm))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                AssistantChip(
-                    name = "Gemini",
-                    icon = Icons.Rounded.AutoAwesome,
-                    color = Primitives.brandGemini,
-                    installed = "Gemini" in state.installedAssistants,
-                    onClick = { actions.onAssistant("Gemini") },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(Dimens.Space.sm))
-                AssistantChip(
-                    name = "ChatGPT",
-                    icon = Icons.Rounded.Chat,
-                    color = Primitives.brandChatGpt,
-                    installed = "ChatGPT" in state.installedAssistants,
-                    onClick = { actions.onAssistant("ChatGPT") },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(Dimens.Space.sm))
-                AssistantChip(
-                    name = "Claude",
-                    icon = Icons.Rounded.SmartToy,
-                    color = Primitives.brandClaude,
-                    installed = "Claude" in state.installedAssistants,
-                    onClick = { actions.onAssistant("Claude") },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(modifier = Modifier.height(Dimens.Space.sm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = actions.onCopyPrompt) {
-                    Icon(
-                        imageVector = if (state.promptCopied) {
-                            Icons.Rounded.CheckCircle
-                        } else {
-                            Icons.Rounded.CopyAll
-                        },
-                        contentDescription = null,
-                        tint = if (state.promptCopied) {
-                            MaterialTheme.jadwalColors.action
-                        } else {
-                            MaterialTheme.jadwalColors.textSecondary
-                        },
-                        modifier = Modifier.size(Dimens.Icon.mdPlus),
-                    )
-                    Spacer(modifier = Modifier.width(Dimens.Space.xs))
-                    Text(
-                        text = if (state.promptCopied) "Copied" else "Copy prompt",
-                        style = JadwalType.body12,
-                        color = if (state.promptCopied) {
-                            MaterialTheme.jadwalColors.action
-                        } else {
-                            MaterialTheme.jadwalColors.textSecondary
-                        },
-                        maxLines = 1,
-                    )
-                }
-                TextButton(
-                    onClick = if (state.step == SetupStep.One) {
-                        actions.onContinue
-                    } else {
-                        actions.onDoneStepOne
-                    },
-                ) {
-                    Icon(
-                        imageVector = if (state.step == SetupStep.One) {
-                            Icons.Rounded.KeyboardArrowDown
-                        } else {
-                            Icons.Rounded.KeyboardArrowUp
-                        },
-                        contentDescription = null,
-                        tint = MaterialTheme.jadwalColors.action,
-                        modifier = Modifier.size(Dimens.Icon.base),
-                    )
-                    Spacer(modifier = Modifier.width(Dimens.Space.xs))
-                    Text(
-                        text = if (state.step == SetupStep.One) "Continue →" else "Done",
-                        style = JadwalType.body12.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.jadwalColors.action,
-                        maxLines = 1,
-                    )
-                }
             }
         }
+
+        Spacer(modifier = Modifier.height(Dimens.Space.md))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+        ) {
+            QuickActionTile(
+                title = "Upload File",
+                subtitle = ".jadwal or .json",
+                icon = Icons.Rounded.UploadFile,
+                onClick = actions.onUpload,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+            Spacer(modifier = Modifier.width(Dimens.Space.smPlus))
+            QuickActionTile(
+                title = "Try Sample",
+                subtitle = "Demo schedule",
+                icon = Icons.Rounded.PlayCircleOutline,
+                onClick = actions.onTrySample,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(Dimens.Space.lg))
+
+        Text(
+            text = "OR LAUNCH ASSISTANT MANUALLY",
+            style = JadwalType.sectionHeader,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(modifier = Modifier.height(Dimens.Space.smPlus))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .clip(RoundedCornerShape(Dimens.Radius.weekStrip))
+                .background(colors.surfaceContainer.copy(alpha = 0.92f))
+                .border(
+                    BorderStroke(Dimens.Stroke.thin, colors.borderSubtle),
+                    RoundedCornerShape(Dimens.Radius.weekStrip),
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AssistantChip(
+                name = "Gemini",
+                installed = "Gemini" in state.installedAssistants,
+                onClick = { actions.onAssistant("Gemini") },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                iconContent = { GeminiSparkleIcon(Modifier.size(Dimens.Icon.hugePlus)) },
+            )
+            Box(
+                modifier = Modifier
+                    .width(Dimens.Stroke.thin)
+                    .fillMaxHeight()
+                    .padding(vertical = Dimens.Space.mdPlus)
+                    .background(colors.borderSubtle.copy(alpha = 0.65f)),
+            )
+            AssistantChip(
+                name = "ChatGPT",
+                installed = "ChatGPT" in state.installedAssistants,
+                onClick = { actions.onAssistant("ChatGPT") },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                iconContent = {
+                    Icon(
+                        imageVector = Icons.Rounded.Chat,
+                        contentDescription = null,
+                        tint = Primitives.brandChatGpt,
+                        modifier = Modifier.size(Dimens.Icon.hugePlus),
+                    )
+                },
+            )
+            Box(
+                modifier = Modifier
+                    .width(Dimens.Stroke.thin)
+                    .fillMaxHeight()
+                    .padding(vertical = Dimens.Space.mdPlus)
+                    .background(colors.borderSubtle.copy(alpha = 0.65f)),
+            )
+            AssistantChip(
+                name = "Claude",
+                installed = "Claude" in state.installedAssistants,
+                onClick = { actions.onAssistant("Claude") },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                iconContent = {
+                    Icon(
+                        imageVector = Icons.Rounded.SmartToy,
+                        contentDescription = null,
+                        tint = Primitives.brandClaude,
+                        modifier = Modifier.size(Dimens.Icon.hugePlus),
+                    )
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(Dimens.Space.md))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = actions.onCopyPrompt) {
+                Icon(
+                    imageVector = if (state.promptCopied) {
+                        Icons.Rounded.CheckCircle
+                    } else {
+                        Icons.Rounded.ContentCopy
+                    },
+                    contentDescription = null,
+                    tint = if (state.promptCopied) colors.action else colors.textSecondary,
+                    modifier = Modifier.size(Dimens.Icon.base),
+                )
+                Spacer(modifier = Modifier.width(Dimens.Space.xsPlus))
+                Text(
+                    text = if (state.promptCopied) "Copied" else "Copy prompt",
+                    style = JadwalType.body135,
+                    color = if (state.promptCopied) colors.action else colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(Dimens.Space.sm))
+            Box(
+                modifier = Modifier
+                    .width(Dimens.Stroke.thin)
+                    .height(Dimens.Icon.xl)
+                    .background(colors.borderSubtle),
+            )
+            Spacer(modifier = Modifier.width(Dimens.Space.sm))
+            TextButton(
+                onClick = if (state.step == SetupStep.One) {
+                    actions.onContinue
+                } else {
+                    actions.onDoneStepOne
+                },
+            ) {
+                Text(
+                    text = if (state.step == SetupStep.One) "Continue →" else "Done",
+                    style = JadwalType.body135.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.action,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FramedPhotoIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 2.2.dp.toPx()
+            val inset = stroke / 2f
+            val corner = size.minDimension * 0.28f
+            val w = size.width
+            val h = size.height
+            val drawBracket = { p: Path ->
+                drawPath(p, color = tint, style = Stroke(width = stroke, cap = StrokeCap.Round))
+            }
+            // Top-left
+            drawBracket(
+                Path().apply {
+                    moveTo(inset, inset + corner)
+                    lineTo(inset, inset + corner * 0.25f)
+                    quadraticTo(inset, inset, inset + corner * 0.25f, inset)
+                    lineTo(inset + corner, inset)
+                },
+            )
+            // Top-right
+            drawBracket(
+                Path().apply {
+                    moveTo(w - inset - corner, inset)
+                    lineTo(w - inset - corner * 0.25f, inset)
+                    quadraticTo(w - inset, inset, w - inset, inset + corner * 0.25f)
+                    lineTo(w - inset, inset + corner)
+                },
+            )
+            // Bottom-left
+            drawBracket(
+                Path().apply {
+                    moveTo(inset, h - inset - corner)
+                    lineTo(inset, h - inset - corner * 0.25f)
+                    quadraticTo(inset, h - inset, inset + corner * 0.25f, h - inset)
+                    lineTo(inset + corner, h - inset)
+                },
+            )
+            // Bottom-right
+            drawBracket(
+                Path().apply {
+                    moveTo(w - inset - corner, h - inset)
+                    lineTo(w - inset - corner * 0.25f, h - inset)
+                    quadraticTo(w - inset, h - inset, w - inset, h - inset - corner * 0.25f)
+                    lineTo(w - inset, h - inset - corner)
+                },
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.Image,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(Dimens.Icon.xl),
+        )
+    }
+}
+
+@Composable
+private fun GeminiSparkleIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.minDimension * 0.46f
+        val path = Path().apply {
+            moveTo(cx, cy - r)
+            quadraticTo(cx, cy, cx + r, cy)
+            quadraticTo(cx, cy, cx, cy + r)
+            quadraticTo(cx, cy, cx - r, cy)
+            quadraticTo(cx, cy, cx, cy - r)
+            close()
+        }
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF4285F4),
+                    Color(0xFF9B72CB),
+                    Color(0xFFD96570),
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(size.width, size.height),
+            ),
+        )
     }
 }
 
@@ -1095,46 +1145,53 @@ private fun QuickActionTile(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.jadwalColors
-    Row(
+    Column(
         modifier = modifier
-            .background(colors.surfaceContainer, RoundedCornerShape(Dimens.Radius.card))
+            .clip(RoundedCornerShape(Dimens.Radius.weekStrip))
+            .background(colors.surfaceContainer.copy(alpha = 0.92f))
             .border(
                 BorderStroke(Dimens.Stroke.thin, colors.borderSubtle),
-                RoundedCornerShape(Dimens.Radius.card),
+                RoundedCornerShape(Dimens.Radius.weekStrip),
             )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "$title, $subtitle" }
-            .padding(Dimens.Space.smPlus),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(Dimens.Space.base),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(
-            modifier = Modifier
-                .size(Dimens.Size.iconWell32)
-                .background(colors.actionSubtle, RoundedCornerShape(Dimens.Radius.badge)),
-            contentAlignment = Alignment.Center,
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.action,
+            modifier = Modifier.size(Dimens.Icon.xxxl),
+        )
+        Spacer(modifier = Modifier.height(Dimens.Space.smPlus))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = JadwalType.label14.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(Dimens.Space.xxs))
+                Text(
+                    text = subtitle,
+                    style = JadwalType.body12,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(Dimens.Space.xs))
             Icon(
-                imageVector = icon,
+                imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = colors.action,
-                modifier = Modifier.size(Dimens.Icon.basePlus),
-            )
-        }
-        Spacer(modifier = Modifier.width(Dimens.Space.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = JadwalType.body12.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = JadwalType.caption,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(Dimens.Icon.xl),
             )
         }
     }
@@ -1143,59 +1200,46 @@ private fun QuickActionTile(
 @Composable
 private fun AssistantChip(
     name: String,
-    icon: ImageVector,
-    color: Color,
     installed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    iconContent: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.jadwalColors
     Column(
         modifier = modifier
-            .background(colors.surfaceContainer, RoundedCornerShape(Dimens.Radius.card))
-            .border(
-                BorderStroke(Dimens.Stroke.thin, colors.borderSubtle),
-                RoundedCornerShape(Dimens.Radius.card),
-            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "$name (${if (installed) "App" else "Web"})" }
-            .padding(vertical = Dimens.Space.md, horizontal = Dimens.Space.xsPlus),
+            .padding(vertical = Dimens.Space.base, horizontal = Dimens.Space.xsPlus),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier
-                .size(Dimens.Size.iconWell36)
-                .background(colors.surface, RoundedCornerShape(Dimens.Radius.input))
-                .border(
-                    BorderStroke(
-                        Dimens.Stroke.hairline,
-                        colors.borderSubtle.copy(alpha = 0.6f),
-                    ),
-                    RoundedCornerShape(Dimens.Radius.input),
-                ),
+            modifier = Modifier.size(Dimens.Size.iconWell36),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(Dimens.Icon.xxl),
-            )
+            iconContent()
         }
         Spacer(modifier = Modifier.height(Dimens.Space.sm))
         Text(
             text = name,
-            style = JadwalType.body.copy(fontWeight = FontWeight.SemiBold),
+            style = JadwalType.label14.copy(fontWeight = FontWeight.SemiBold),
             color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(Dimens.Space.xs))
+        Spacer(modifier = Modifier.height(Dimens.Space.xsPlus))
         Text(
             text = if (installed) "App" else "Web",
-            style = JadwalType.micro.copy(fontWeight = FontWeight.Bold),
+            style = JadwalType.micro.copy(fontWeight = FontWeight.SemiBold),
             color = if (installed) colors.action else colors.textSecondary,
             maxLines = 1,
+            modifier = Modifier
+                .background(
+                    colors.surfaceContainerHighest.copy(alpha = 0.85f),
+                    RoundedCornerShape(Dimens.Radius.pill),
+                )
+                .padding(horizontal = Dimens.Space.smPlus, vertical = Dimens.Space.xxs),
         )
     }
 }

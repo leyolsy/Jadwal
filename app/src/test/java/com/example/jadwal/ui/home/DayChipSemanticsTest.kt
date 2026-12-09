@@ -127,6 +127,26 @@ class DayChipSemanticsTest {
             .assertIsSelected()
     }
 
+    @Test
+    fun todayShortcutSelectsTodayWhenAnotherDayIsSelected() {
+        var selected = 2
+        rule.setContent {
+            JadwalTheme(darkTheme = false) {
+                Box(modifier = Modifier.width(360.dp)) {
+                    WeekStrip(
+                        days = days,
+                        weekRangeLabel = "21–27 November 2026",
+                        selectedIndex = selected,
+                        onDaySelected = { selected = it },
+                    )
+                }
+            }
+        }
+
+        rule.onNodeWithText("Today").performClick()
+        assertEquals(0, selected)
+    }
+
     private fun homeDay(
         key: String,
         label: String,
