@@ -53,5 +53,5 @@ When the user says **"Git it"**:
 ## Website & Landing Page
 
 - **Live URLs:** `https://leyolsy.github.io/` (GitHub Pages) and `https://getjadwal.surge.sh/` (Surge.sh)
-- **GitHub Repository:** `leyolsy/leyolsy.github.io` (the old `Dariokisumo/dariokisumo.github.io` repo is pending deletion)
+- **GitHub Repository:** `leyolsy/leyolsy.github.io` (the old `Dariokisumo/dariokisumo.github.io` repo was deleted)
 - **Local Clone Path:** `/home/node/Documents/Lark/dariokisumo.github.io/` (kept for history; remote is now `leyolsy/leyolsy.github.io`)
